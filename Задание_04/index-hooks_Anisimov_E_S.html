@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Витки жизненного цикла · Vue.js</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/vue.global.js"></script>
+</head>
+<body>
+  <main id="app" v-cloak>
+    <header>
+      <h1>Витки жизненного цикла Vue</h1>
+      <p>Меняйте счётчики, скрывайте компонент и вызовите ошибку.
+        В журнале виден порядок вызовов Vue {{ version }}.</p>
+    </header>
+    <div class="layout">
+      <div>
+        <section class="panel" aria-labelledby="counter-heading">
+          <h2 id="counter-heading">Реактивные зависимости</h2>
+          <div class="toolbar">
+            <button type="button" class="secondary" v-if="demoExists" @click="shown = !shown">
+              {{ shown ? 'Скрыть компонент' : 'Вернуть компонент' }}
+            </button>
+            <button type="button" class="secondary" @click="changeMount">
+              {{ demoExists ? 'Размонтировать' : 'Смонтировать заново' }}
+            </button>
+          </div>
+          <keep-alive v-if="demoExists">
+            <counter-probe v-if="shown"></counter-probe>
+          </keep-alive>
+        </section>
+        <error-boundary></error-boundary>
+      </div>
+      <section class="panel" aria-labelledby="journal-heading">
+        <h2 id="journal-heading">Журнал событий</h2>
+        <ol class="journal">
+          <li v-for="entry in entries" :key="entry.number">
+            <span>{{ entry.number }}</span><code>{{ entry.hook }}</code><span>{{ entry.message }}</span>
+          </li>
+        </ol>
+      </section>
+    </div>
+  </main>
+  <script>
+    const entries = Vue.shallowRef([]);
+    let sequence = 0;
+    let pending = [];
+
+    function record(hook, message) {
+      pending.push({ number: ++sequence, hook, message });
+      if (pending.length !== 1) return;
+      queueMicrotask(() => {
+        entries.value = [...pending.reverse(), ...entries.value].slice(0, 40);
+        pending = [];
+      });
+    }
+
+    const CounterProbe = {
+      data() {
+        return { visibleCount: 0, hiddenCount: 0 };
+      },
+      template: '<output class="value">Счётчик: {{ visibleCount }}</output>' +
+        '<div class="toolbar">' +
+        '<button type="button" @click="visibleCount++">Изменить видимый</button>' +
+        '<button type="button" class="secondary" @click="incrementHidden">Изменить скрытый</button>' +
+        '</div>',
+      beforeCreate() { record("beforeCreate", "Начата подготовка компонента"); },
+      created() { record("created", "Данные и методы доступны"); },
+      beforeMount() { record("beforeMount", "Перед первичной отрисовкой"); },
+      mounted() { record("mounted", "Компонент вставлен в DOM"); },
+      beforeUpdate() { record("beforeUpdate", "Перед обновлением DOM"); },
+      updated() { record("updated", "DOM обновлён"); },
+      activated() { record("activated", "Компонент показан из KeepAlive"); },
+      deactivated() { record("deactivated", "Компонент скрыт, состояние в кэше"); },
+      beforeUnmount() { record("beforeUnmount", "Перед удалением экземпляра"); },
+      unmounted() { record("unmounted", "Экземпляр удалён"); },
+      renderTracked({ type, key }) {
+        if (key === "visibleCount") record("renderTracked", type + " " + key);
+      },
+      renderTriggered({ type, key, oldValue, newValue }) {
+        if (key === "visibleCount") {
+          record("renderTriggered", type + " " + key + ": " + oldValue + " → " + newValue);
+        }
+      },
+      methods: {
+        incrementHidden() {
+          this.hiddenCount++;
+          record("Действие", "hiddenCount = " + this.hiddenCount + ", вне шаблона");
+        }
+      }
+    };
+
+    const FaultProbe = {
+      template: '<button type="button" @click="fail">Вызвать ошибку</button>',
+      methods: {
+        fail() { throw new Error("Проверочная ошибка дочернего компонента"); }
+      }
+    };
+
+    const ErrorBoundary = {
+      components: { FaultProbe },
+      data() {
+        return { failed: false };
+      },
+      template: '<section class="panel" aria-labelledby="error-heading">' +
+        '<h2 id="error-heading">Ошибка дочернего компонента</h2>' +
+        '<fault-probe v-if="!failed"></fault-probe>' +
+        '<div v-else><p class="warning" role="alert">Ошибка перехвачена. Журнал доступен.</p>' +
+        '<button type="button" @click="failed = false">Восстановить компонент</button></div>' +
+        '</section>',
+      errorCaptured(error, instance, info) {
+        this.failed = true;
+        record("errorCaptured", error.message + " (" + info + ")");
+        return false;
+      }
+    };
+
+    Vue.createApp({
+      components: { CounterProbe, ErrorBoundary },
+      data() {
+        return { version: Vue.version, entries, demoExists: true, shown: true };
+      },
+      methods: {
+        changeMount() {
+          this.demoExists = !this.demoExists;
+          this.shown = true;
+        }
+      }
+    }).mount("#app");
+  </script>
+</body>
+</html>
+

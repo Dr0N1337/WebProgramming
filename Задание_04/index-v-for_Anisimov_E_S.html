@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Товары по категориям · Vue.js</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/vue.global.prod.js"></script>
+</head>
+<body>
+  <main id="app" v-cloak>
+    <header>
+      <h1>Товары по категориям</h1>
+      <p>После удаления последнего товара категория исчезает из списка.</p>
+    </header>
+    <div class="categories">
+      <template v-for="category in categories" :key="category.id">
+        <section v-if="category.products.length" class="panel">
+          <h3>{{ category.name }}</h3>
+          <ul>
+            <li v-for="product in category.products" :key="product.id">
+              <span>{{ product.name }}</span>
+              <button type="button" class="secondary" :aria-label="'Удалить ' + product.name"
+                @click="removeProduct(category, product.id)">Удалить</button>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </div>
+    <p v-if="empty" class="panel" role="status">Все товары удалены.</p>
+  </main>
+  <script>
+    Vue.createApp({
+      data() {
+        return {
+          categories: [
+            { id: "books", name: "Книги", products: [
+              { id: "atlas", name: "Атлас" },
+              { id: "guide", name: "Путеводитель" }
+            ] },
+            { id: "paper", name: "Канцтовары", products: [
+              { id: "notebook", name: "Блокнот" },
+              { id: "pencil", name: "Карандаш" }
+            ] },
+            { id: "electronics", name: "Электроника", products: [
+              { id: "cable", name: "Кабель USB" }
+            ] }
+          ]
+        };
+      },
+      computed: {
+        empty() {
+          return this.categories.every(category => category.products.length === 0);
+        }
+      },
+      methods: {
+        removeProduct(category, id) {
+          category.products = category.products.filter(product => product.id !== id);
+        }
+      }
+    }).mount("#app");
+  </script>
+</body>
+</html>
+

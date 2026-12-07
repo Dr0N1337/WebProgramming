@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Конвертер температур · Vue.js</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/vue.global.prod.js"></script>
+</head>
+<body>
+  <main id="app" class="converter" v-cloak>
+    <header>
+      <h1>Конвертер температур</h1>
+      <p>Введите значение в любой строке. Остальные пересчитаются сразу.
+        Можно использовать запятую или точку.</p>
+    </header>
+    <section class="panel" aria-label="Шкалы температуры">
+      <table>
+        <thead>
+          <tr><th scope="col">Шкала</th><th scope="col">Значение</th><th scope="col">Ед.</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="scale in scales" :key="scale.id" :class="{ active: scale.id === reading.id }">
+            <th scope="row"><label :for="scale.id">{{ scale.name }}</label></th>
+            <td><input type="text" inputmode="decimal" :id="scale.id"
+              :value="scale.id === reading.id ? reading.value : converted[scale.id]"
+              :aria-invalid="scale.id === reading.id && error ? 'true' : null"
+              @input="edit(scale.id, $event.target.value)"></td>
+            <td>{{ scale.unit }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p role="status" :class="{ warning: error }">{{ error }}</p>
+    </section>
+  </main>
+  <script>
+    // The affine mapping is converted = celsius * factor + offset.
+    const scales = [
+      { id: "c", name: "Цельсий", unit: "°C", factor: 1, offset: 0 },
+      { id: "k", name: "Кельвин", unit: "K", factor: 1, offset: 273.15 },
+      { id: "ro", name: "Рёмер", unit: "°Rø", factor: 21 / 40, offset: 7.5 },
+      { id: "re", name: "Реомюр", unit: "°Ré", factor: 4 / 5, offset: 0 },
+      { id: "n", name: "Ньютон", unit: "°N", factor: 33 / 100, offset: 0 },
+      { id: "de", name: "Делиль", unit: "°De", factor: -1.5, offset: 150 },
+      { id: "f", name: "Фаренгейт", unit: "°F", factor: 9 / 5, offset: 32 }
+    ];
+    const format = new Intl.NumberFormat("ru-RU", {
+      maximumFractionDigits: 8,
+      useGrouping: false
+    });
+
+    Vue.createApp({
+      data() {
+        return { scales, reading: { id: "c", value: "0" }, converted: {}, error: "" };
+      },
+      watch: {
+        reading: {
+          immediate: true,
+          handler({ id, value }) {
+            const input = value.trim().replace(",", ".");
+            const valid = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input);
+            this.converted = {};
+            this.error = "";
+            if (!input) return;
+
+            const source = this.scales.find(scale => scale.id === id);
+            const celsius = (Number(input) - source.offset) / source.factor;
+            const values = this.scales.map(scale => celsius * scale.factor + scale.offset);
+            if (!valid || values.some(number => !Number.isFinite(number))) {
+              this.error = "Введите число, которое можно преобразовать.";
+              return;
+            }
+            this.converted = Object.fromEntries(this.scales.map((scale, index) => {
+              const number = values[index];
+              return [scale.id, format.format(Math.abs(number) < 5e-9 ? 0 : number)];
+            }));
+          }
+        }
+      },
+      methods: {
+        edit(id, value) {
+          this.reading = { id, value };
+        }
+      }
+    }).mount("#app");
+  </script>
+</body>
+</html>
+
